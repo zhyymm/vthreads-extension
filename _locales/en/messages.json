@@ -102,5 +102,17 @@
   "tgHelp": {
     "message": "👥 Need help? Join our Telegram Group",
     "description": "Telegram help link"
+  },
+  "dailyLimitError": {
+    "message": "Daily free extraction limit reached. Please upgrade to Pro to continue.",
+    "description": "Daily limit error"
+  },
+  "proQualityLocked": {
+    "message": "This quality is exclusive to Pro members. Please upgrade to Pro first.",
+    "description": "Pro quality locked error"
+  },
+  "invalidDownloadUrl": {
+    "message": "No valid video download URL found.",
+    "description": "Invalid download URL error"
   }
 }

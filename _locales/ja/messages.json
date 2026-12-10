@@ -102,5 +102,17 @@
   "tgHelp": {
     "message": "👥 お困りですか？Telegram公式グループへ",
     "description": "Telegram help link"
+  },
+  "dailyLimitError": {
+    "message": "本日の無料解析回数の上限に達しました。続行するには Pro にアップグレードしてください。",
+    "description": "Daily limit error"
+  },
+  "proQualityLocked": {
+    "message": "この画質は Pro 会員限定です。先に Pro へアップグレードしてください。",
+    "description": "Pro quality locked error"
+  },
+  "invalidDownloadUrl": {
+    "message": "有効な動画ダウンロード URL が見つかりません。",
+    "description": "Invalid download URL error"
   }
 }

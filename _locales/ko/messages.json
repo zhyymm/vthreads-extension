@@ -102,5 +102,17 @@
   "tgHelp": {
     "message": "👥 문제 발생 시 Telegram 커뮤니티에 문의하세요",
     "description": "Telegram help link"
+  },
+  "dailyLimitError": {
+    "message": "오늘 무료 분석 횟수 한도에 도달했습니다. 계속하려면 Pro로 업그레이드하세요.",
+    "description": "Daily limit error"
+  },
+  "proQualityLocked": {
+    "message": "이 화질은 Pro 회원 전용입니다. 먼저 Pro로 업그레이드해 주세요.",
+    "description": "Pro quality locked error"
+  },
+  "invalidDownloadUrl": {
+    "message": "유효한 동영상 다운로드 URL을 찾을 수 없습니다.",
+    "description": "Invalid download URL error"
   }
 }

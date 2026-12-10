@@ -68,8 +68,17 @@
           // 优先就地嗅探本地激活的视频容器 (0 服务端 Cookie, 0 服务端风控)
           const local = sniffDouyinLocalMedia();
           if (local && local.info && local.info.medias?.length > 0) {
+            const qResp = await chrome.runtime.sendMessage({
+              action: "CHECK_LOCAL_QUOTA",
+              url: targetUrl,
+              platform: "douyin"
+            });
             btn.classList.remove("is-loading");
-            showQualityPopover(btn, local.info, false, "");
+            if (!qResp || !qResp.success) {
+              alert((qResp?.error || chrome.i18n.getMessage("dailyLimitError") || "Daily free extraction limit reached. Please upgrade to Pro to continue."));
+              return;
+            }
+            showQualityPopover(btn, local.info, Boolean(qResp.isPro), qResp.vid || "");
             return;
           }
 
@@ -143,7 +152,7 @@
     medias.forEach((m) => {
       const isAudio = m.format === "mp3" || /audio/i.test(m.quality);
       const qualityNum = parseInt(m.quality, 10) || 0;
-      const isProLocked = !isPro && (qualityNum >= 1080 || /4k|60fps/i.test(m.quality));
+      const isProLocked = Boolean(m.pro_locked) || (!isPro && (qualityNum >= 1080 || /4k|2k|1440|2160|60\s*fps|hdr/i.test(m.quality || "")));
 
       const row = document.createElement("div");
       row.className = "vthreads-douyin-format-row";
@@ -230,6 +239,8 @@
     try {
       const v = document.querySelector('div[data-e2e="feed-active-video"] video') || document.querySelector("video");
       const src = v?.currentSrc || v?.src || v?.querySelector("source")?.src || "";
+      const h = Number(v?.videoHeight || 0);
+      const qLabel = h > 0 ? `${h}p` : "HD";
       const title =
         document.querySelector('span[data-e2e="video-desc"]')?.textContent?.trim() ||
         document.title.replace(/- 抖音.*$/, "").trim() ||
@@ -244,7 +255,7 @@
             medias: [
               {
                 format: "mp4",
-                quality: "原画",
+                quality: qLabel,
                 url: src,
                 raw_url: src,
                 size: ""

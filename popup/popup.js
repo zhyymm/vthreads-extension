@@ -214,7 +214,21 @@ async function handleExtract(overrideUrl) {
           });
         });
         if (sniffResult && sniffResult.medias && sniffResult.medias.length > 0) {
-          console.log("[VThreads Popup] 本地嗅探解析成功，无需经过服务端 Cookie:", sniffResult);
+          console.log("[VThreads Popup] 本地嗅探命中，校验服务端配额:", sniffResult);
+          const qResp = await new Promise((resolve) => {
+            chrome.runtime.sendMessage(
+              { action: "CHECK_LOCAL_QUOTA", url: targetUrl, platform: sniffResult.platform || "" },
+              (r) => resolve(r)
+            );
+          });
+          if (!qResp || !qResp.success) {
+            showError(qResp?.error || chrome.i18n.getMessage("dailyLimitError") || "Daily free extraction limit reached. Please upgrade to Pro to continue.");
+            showLoading(false);
+            return;
+          }
+          isProUser = Boolean(qResp.isPro);
+          updateProBadge(isProUser);
+          if (qResp.vid) currentVid = qResp.vid;
           currentExtraction = sniffResult;
           renderResult(sniffResult);
           showLoading(false);
@@ -345,7 +359,13 @@ function renderResult(info) {
 
     const isAudio = m.format === "mp3" || /audio/i.test(m.quality);
     const qualityNum = parseInt(m.quality, 10) || 0;
-    const isProLocked = !isProUser && (qualityNum >= 1080 || /4k|60fps/i.test(m.quality));
+    const isProLocked =
+      Boolean(m.pro_locked) ||
+      (!isProUser && (qualityNum >= 1080 || /4k|2k|1440|2160|60\s*fps|hdr/i.test(m.quality || "")));
+    if (isProLocked) {
+      downloadUrl = "";
+      proxyUrl = "";
+    }
 
     card.innerHTML = `
       <div class="format-info">
@@ -358,12 +378,12 @@ function renderResult(info) {
         <span class="format-size">${escapeHtml(m.size || "")} ${m.format ? "· " + m.format.toUpperCase() : ""}</span>
       </div>
       <div class="format-actions">
-        <button class="copy-btn" title="复制直链" data-url="${escapeHtml(downloadUrl)}">
+        ${isProLocked ? "" : `<button class="copy-btn" title="复制直链" data-url="${escapeHtml(downloadUrl)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
           </svg>
-        </button>
+        </button>`}
         <button class="dl-btn ${isProLocked ? "btn-locked" : ""}" data-url="${escapeHtml(downloadUrl)}" data-proxy="${escapeHtml(proxyUrl)}" data-merge="${isMergeFormat}" data-pro="${isProLocked}">
           ${isProLocked ? "⚡ 解锁 4K" : "下载"}
         </button>
@@ -371,11 +391,14 @@ function renderResult(info) {
     `;
 
     // 绑定复制按钮
-    card.querySelector(".copy-btn").addEventListener("click", (e) => {
-      const u = e.currentTarget.getAttribute("data-url");
-      navigator.clipboard.writeText(u);
-      alert(chrome.i18n.getMessage("copied") || "已复制到剪贴板！");
-    });
+    const copyBtn = card.querySelector(".copy-btn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", (e) => {
+        const u = e.currentTarget.getAttribute("data-url");
+        navigator.clipboard.writeText(u);
+        alert(chrome.i18n.getMessage("copied") || "已复制到剪贴板！");
+      });
+    }
 
     // 绑定下载按钮
     card.querySelector(".dl-btn").addEventListener("click", (e) => {
@@ -405,6 +428,7 @@ function renderResult(info) {
             url: u,
             proxyUrl: pUrl,
             isMerge: isMerge,
+            proLocked: isLocked,
             vid: currentVid,
             filename: filename
           },

@@ -102,5 +102,17 @@
   "tgHelp": {
     "message": "👥 遇到解析問題？點擊加入 Telegram 交流群",
     "description": "Telegram help link"
+  },
+  "dailyLimitError": {
+    "message": "今日免費解析次數已達上限，請開通 Pro 繼續使用。",
+    "description": "Daily limit error"
+  },
+  "proQualityLocked": {
+    "message": "該畫質為 Pro 專享，請先開通 Pro 會員。",
+    "description": "Pro quality locked error"
+  },
+  "invalidDownloadUrl": {
+    "message": "未獲取到有效的影片下載網址。",
+    "description": "Invalid download URL error"
   }
 }

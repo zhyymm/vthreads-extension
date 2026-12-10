@@ -203,8 +203,21 @@
           // 第一步：优先尝试本地 0 Cookie 就地嗅探
           let result = await extractRedditVideoFromPost(post, postUrl);
 
-          // 第二步：若本地未嗅探出，回退至扩展后台调用服务端解析
-          if (!result || !result.info?.medias?.length) {
+          if (result && result.info?.medias?.length) {
+            const qResp = await chrome.runtime.sendMessage({
+              action: "CHECK_LOCAL_QUOTA",
+              url: postUrl,
+              platform: "reddit"
+            });
+            if (!qResp || !qResp.success) {
+              btn.classList.remove("is-loading");
+              alert((qResp?.error || chrome.i18n.getMessage("dailyLimitError") || "Daily free extraction limit reached. Please upgrade to Pro to continue."));
+              return;
+            }
+            result.isPro = Boolean(qResp.isPro);
+            result.vid = qResp.vid || "";
+          } else {
+            // 第二步：若本地未嗅探出，回退至扩展后台调用服务端解析
             const resp = await chrome.runtime.sendMessage({
               action: "EXTRACT_VIDEO",
               url: postUrl
@@ -280,7 +293,7 @@
     medias.forEach((m) => {
       const isAudio = m.format === "mp3" || /audio/i.test(m.quality);
       const qualityNum = parseInt(m.quality, 10) || 0;
-      const isProLocked = !isPro && (qualityNum >= 1080 || /4k|60fps/i.test(m.quality));
+      const isProLocked = Boolean(m.pro_locked) || (!isPro && (qualityNum >= 1080 || /4k|2k|1440|2160|60\s*fps|hdr/i.test(m.quality || "")));
 
       const row = document.createElement("div");
       row.className = "vthreads-format-row";

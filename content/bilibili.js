@@ -34,8 +34,17 @@
           // 优先就地嗅探本地页面中的 playinfo (0 服务端 Cookie, 0 服务端风控)
           const localInfo = sniffBilibiliPlayinfo();
           if (localInfo && localInfo.info && localInfo.info.medias && localInfo.info.medias.length > 0) {
+            const qResp = await chrome.runtime.sendMessage({
+              action: "CHECK_LOCAL_QUOTA",
+              url: window.location.href,
+              platform: "bilibili"
+            });
             btn.classList.remove("is-loading");
-            showQualityPopover(btn, localInfo.info, false, "");
+            if (!qResp || !qResp.success) {
+              alert((qResp?.error || chrome.i18n.getMessage("dailyLimitError") || "Daily free extraction limit reached. Please upgrade to Pro to continue."));
+              return;
+            }
+            showQualityPopover(btn, localInfo.info, Boolean(qResp.isPro), qResp.vid || "");
             return;
           }
 
@@ -162,7 +171,7 @@
     medias.forEach((m) => {
       const isAudio = m.format === "mp3" || /audio/i.test(m.quality);
       const qualityNum = parseInt(m.quality, 10) || 0;
-      const isProLocked = !isPro && (qualityNum >= 1080 || /4k|60fps/i.test(m.quality));
+      const isProLocked = Boolean(m.pro_locked) || (!isPro && (qualityNum >= 1080 || /4k|2k|1440|2160|60\s*fps|hdr/i.test(m.quality || "")));
 
       const row = document.createElement("div");
       row.className = "vthreads-bili-format-row";

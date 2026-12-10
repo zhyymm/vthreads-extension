@@ -70,7 +70,8 @@ async function checkProStatus() {
 // 3. 执行视频解析
 async function extractVideo(targetUrl) {
   let vid = await ensureVisitorId();
-  let apiUrl = `${API_BASE}/api/extract?url=${encodeURIComponent(targetUrl)}&lang=zh&client=extension`;
+  const lang = getExtLang();
+  let apiUrl = `${API_BASE}/api/extract?url=${encodeURIComponent(targetUrl)}&lang=${encodeURIComponent(lang)}&client=extension`;
   if (vid) {
     apiUrl += `&vid=${encodeURIComponent(vid)}`;
   }
@@ -87,7 +88,7 @@ async function extractVideo(targetUrl) {
   if (res.status === 403 && (data?.err_code === "GATE_REQUIRED" || data?.err_code === "INVALID_VID" || !data)) {
     vid = await ensureVisitorId(true);
     if (vid) {
-      apiUrl = `${API_BASE}/api/extract?url=${encodeURIComponent(targetUrl)}&lang=zh&client=extension&vid=${encodeURIComponent(vid)}`;
+      apiUrl = `${API_BASE}/api/extract?url=${encodeURIComponent(targetUrl)}&lang=${encodeURIComponent(lang)}&client=extension&vid=${encodeURIComponent(vid)}`;
       res = await fetch(apiUrl, { credentials: "include" });
       try {
         rawText = await res.text();
@@ -106,10 +107,57 @@ async function extractVideo(targetUrl) {
   return { info, isPro, vid };
 }
 
+function getExtLang() {
+  const ui = (chrome.i18n?.getUILanguage?.() || "en").toLowerCase();
+  if (ui.startsWith("zh-tw") || ui.startsWith("zh-hk") || ui.startsWith("zh_tw") || ui.startsWith("zh_hk")) return "zht";
+  if (ui.startsWith("zh")) return "zh";
+  if (ui.startsWith("ja")) return "ja";
+  if (ui.startsWith("ko")) return "ko";
+  return "en";
+}
+
+// 3.1 本地嗅探成功后的服务端配额校验与计次
+async function checkLocalSniffQuota(targetUrl, platform) {
+  let vid = await ensureVisitorId();
+  const lang = getExtLang();
+  const buildUrl = (v) => {
+    let u = `${API_BASE}/api/extension/consume_local_extract?url=${encodeURIComponent(targetUrl || "")}&platform=${encodeURIComponent(platform || "")}&lang=${encodeURIComponent(lang)}&client=extension`;
+    if (v) u += `&vid=${encodeURIComponent(v)}`;
+    return u;
+  };
+
+  let res = await fetch(buildUrl(vid), { method: "POST", credentials: "include" });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {}
+
+  if (res.status === 403 && (data?.err_code === "GATE_REQUIRED" || data?.err_code === "INVALID_VID" || !data)) {
+    vid = await ensureVisitorId(true);
+    res = await fetch(buildUrl(vid), { method: "POST", credentials: "include" });
+    try {
+      data = await res.json();
+    } catch {}
+  }
+
+  if (!res.ok || data?.success === false) {
+    const fallbackMsg = chrome.i18n?.getMessage?.("dailyLimitError") || "Daily free extraction limit reached. Please upgrade to Pro to continue.";
+    throw new Error(data?.error || data?.message || fallbackMsg);
+  }
+
+  return { isPro: data?.is_pro === true, vid: data?.vid || vid };
+}
+
 // 4. 执行下载触发（支持直链、代理流以及服务端合并任务）
 async function executeDownload(request) {
+  if (request.proLocked) {
+    throw new Error(chrome.i18n?.getMessage?.("proQualityLocked") || "This quality is exclusive to Pro members. Please upgrade to Pro first.");
+  }
   let downloadUrl = request.url || "";
   let proxyUrl = request.proxyUrl || "";
+  if (!downloadUrl && !proxyUrl) {
+    throw new Error(chrome.i18n?.getMessage?.("invalidDownloadUrl") || "No valid video download URL found.");
+  }
   let vid = request.vid || (await ensureVisitorId());
   let filename = (request.filename || "vthreads_video.mp4")
     .replace(/[/\\?%*:|"<>]/g, "_")
@@ -253,6 +301,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       .then((result) => sendResponse({ success: true, ...result }))
       .catch((err) => sendResponse({ success: false, error: err.message }));
     return true; // 保持异步通信通道
+  }
+
+  if (request.action === "CHECK_LOCAL_QUOTA") {
+    checkLocalSniffQuota(request.url, request.platform)
+      .then((result) => sendResponse({ success: true, ...result }))
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
   }
 
   if (request.action === "TRIGGER_DOWNLOAD") {

@@ -136,7 +136,7 @@
     medias.forEach((m) => {
       const isAudio = m.format === "mp3" || /audio/i.test(m.quality);
       const qualityNum = parseInt(m.quality, 10) || 0;
-      const isProLocked = !isPro && (qualityNum >= 1080 || /4k|60fps/i.test(m.quality));
+      const isProLocked = Boolean(m.pro_locked) || (!isPro && (qualityNum >= 1080 || /4k|2k|1440|2160|60\s*fps|hdr/i.test(m.quality || "")));
 
       const row = document.createElement("div");
       row.className = "vthreads-format-row";
@@ -225,6 +225,8 @@
       try {
         const v = document.querySelector('article[data-testid="tweet"] video') || document.querySelector("video");
         const src = v?.currentSrc || v?.src || "";
+        const h = Number(v?.videoHeight || 0);
+        const qLabel = h > 0 ? `${h}p` : "HD";
         const text =
           document.querySelector('article[data-testid="tweet"] [data-testid="tweetText"]')?.textContent?.trim() ||
           document.title.replace(/\/ X.*$/, "").trim() ||
@@ -238,7 +240,7 @@
               medias: [
                 {
                   format: "mp4",
-                  quality: "原画",
+                  quality: qLabel,
                   url: src,
                   raw_url: src,
                   size: ""
